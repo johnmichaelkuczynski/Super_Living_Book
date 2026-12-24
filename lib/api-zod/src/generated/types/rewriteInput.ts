@@ -9,8 +9,11 @@ import type { BookModel } from './bookModel';
 import type { ChatMessage } from './chatMessage';
 import type { Paragraph } from './paragraph';
 import type { ReaderProfile } from './readerProfile';
+import type { RewriteInputAudience } from './rewriteInputAudience';
 
 export interface RewriteInput {
+  /** teen = plain enough for a 15-year-old; default reader */
+  audience?: RewriteInputAudience;
   /**
      * @minItems 1
      * @maxItems 300

@@ -19,4 +19,5 @@ export * from './paragraph';
 export * from './readerProfile';
 export * from './rewrite';
 export * from './rewriteInput';
+export * from './rewriteInputAudience';
 export * from './skeletonPoint';

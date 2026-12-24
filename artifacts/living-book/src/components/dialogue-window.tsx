@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
-import { ArrowUp, ChevronDown, ChevronUp, Minus, PenLine, X } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronUp, GraduationCap, Minus, PenLine, X } from 'lucide-react';
 import { InlineText, Markdown, Thinking } from '@/components/prose';
 import { ResizeHandle } from '@/components/resize-handle';
 import { useBook, type Conversation } from '@/hooks/use-book';
@@ -165,7 +165,7 @@ function DialogueLog({ conversation }: { conversation: Conversation }) {
       )}
       {rewriteState?.status === 'error' && (
         <ErrorNote message={`The rewrite did not arrive. ${rewriteState.error}`}>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void rewrite(id)} data-testid="button-retry-rewrite">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void rewrite(id, rewriteState.audience)} data-testid="button-retry-rewrite">
             Try the rewrite again
           </button>
         </ErrorNote>
@@ -293,17 +293,18 @@ export function DialogueWindow({
         />
       )}
 
-      <div className="flex shrink-0 items-center gap-1 pl-4 pr-3 pt-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-1 pl-4 pr-3 pt-4">
         <button
           type="button"
           onClick={() => void rewrite(id)}
           disabled={isRewriting}
-          className="btn btn-soft btn-sm mr-auto"
+          className="btn btn-soft btn-sm"
           data-testid="button-rewrite"
         >
           <PenLine className="size-4" aria-hidden="true" />
-          {isRewriting ? 'Rewriting' : 'Rewrite this for me'}
+          {isRewriting && rewriting[id]?.audience !== 'teen' ? 'Rewriting' : 'Rewrite this for me'}
         </button>
+        <span className="mr-auto" />
         <button
           type="button"
           className="icon-btn"
@@ -320,6 +321,19 @@ export function DialogueWindow({
         </button>
         <button type="button" className="icon-btn" aria-label="Close window" title="Close" onClick={closeWindow} data-testid="button-close-window">
           <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="shrink-0 px-4 pt-2">
+        <button
+          type="button"
+          onClick={() => void rewrite(id, 'teen')}
+          disabled={isRewriting}
+          className="btn btn-soft btn-sm"
+          data-testid="button-rewrite-teen"
+        >
+          <GraduationCap className="size-4" aria-hidden="true" />
+          {isRewriting && rewriting[id]?.audience === 'teen' ? 'Rewriting' : 'Rewrite for 15 year old'}
         </button>
       </div>
 

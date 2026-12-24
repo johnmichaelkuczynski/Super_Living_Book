@@ -160,6 +160,7 @@ components:
     RewriteInput:
       type: object
       properties:
+        audience: { type: string, enum: [reader, teen], description: "teen = plain enough for a 15-year-old; default reader" }
         paragraphs:
           type: array
           minItems: 1

@@ -74,7 +74,11 @@ function VersionToggle({ rootId, versions, current, originalLabel }: {
     { id: null as string | null, label: originalLabel },
     ...versions.map((v, i) => ({
       id: v.id as string | null,
-      label: versions.length > 1 ? `Rewrite ${i + 1}` : 'Rewritten for you',
+      label: `${v.audience === 'teen' ? 'For a 15-year-old' : 'Rewritten for you'}${
+        versions.slice(0, i).some((x) => (x.audience === 'teen') === (v.audience === 'teen'))
+          ? ` (${versions.slice(0, i + 1).filter((x) => (x.audience === 'teen') === (v.audience === 'teen')).length})`
+          : ''
+      }`,
     })),
   ];
   return (

@@ -174,6 +174,7 @@ export const rewritePassageBodyMessagesMax = 60;
 
 
 export const RewritePassageBody = zod.object({
+  "audience": zod.enum(['reader', 'teen']).optional().describe('teen = plain enough for a 15-year-old; default reader'),
   "paragraphs": zod.array(zod.object({
   "id": zod.string().max(rewritePassageBodyParagraphsItemIdMax),
   "text": zod.string().max(rewritePassageBodyParagraphsItemTextMax)

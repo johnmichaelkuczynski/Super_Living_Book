@@ -115,7 +115,20 @@ export interface DialogueReply {
   profile: ReaderProfile;
 }
 
+/**
+ * teen = plain enough for a 15-year-old; default reader
+ */
+export type RewriteInputAudience = typeof RewriteInputAudience[keyof typeof RewriteInputAudience];
+
+
+export const RewriteInputAudience = {
+  reader: 'reader',
+  teen: 'teen',
+} as const;
+
 export interface RewriteInput {
+  /** teen = plain enough for a 15-year-old; default reader */
+  audience?: RewriteInputAudience;
   /**
      * @minItems 1
      * @maxItems 300

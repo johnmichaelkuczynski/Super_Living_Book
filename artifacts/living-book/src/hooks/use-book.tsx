@@ -61,7 +61,11 @@ export interface Conversation extends Subject {
   messages: Message[];
 }
 
+export type Audience = 'reader' | 'teen';
+
 export interface RewriteVersion {
+  /** Absent means written for this reader. */
+  audience?: Audience;
   id: string;
   rootId: string;
   anchor: string;
@@ -92,7 +96,7 @@ export type WindowMode = 'open' | 'collapsed' | 'minimized';
 interface State extends Saved {
   analyses: Record<string, Request>;
   replies: Record<string, Request>;
-  rewriting: Record<string, Request>;
+  rewriting: Record<string, Request & { audience?: Audience }>;
   activeId: string | null;
   mode: WindowMode;
   /** Set for a text opened in this visit, so its paragraphs can greet the reader once. */
@@ -530,17 +534,18 @@ function useBookStore(shelf: Shelf, open: boolean) {
         }));
       },
 
-      async rewrite(id: string) {
+      async rewrite(id: string, audience: Audience = 'reader') {
         const s = stateRef.current;
         const conversation = s.conversations[id];
         if (!s.book || !conversation || s.rewriting[id]?.status === 'pending') return;
         const bookId = s.book.id;
-        update((st) => ({ rewriting: { ...st.rewriting, [id]: { status: 'pending' } } }));
+        update((st) => ({ rewriting: { ...st.rewriting, [id]: { status: 'pending', audience } } }));
         try {
           const result = await callsRef.current.rewriteAsync({
             data: {
               ...contextFor(s, conversation.sectionKey),
               passage: conversation.passage,
+              audience,
               profile: profileStore.get() ?? undefined,
               messages: forApi(conversation.messages),
             },
@@ -548,6 +553,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
           if (!isCurrent(bookId)) return;
           const version: RewriteVersion = {
             id: newId(),
+            audience,
             rootId: conversation.rootId,
             anchor: conversation.anchor,
             title: conversation.title.replace(/, rewritten$/, ''),
@@ -565,7 +571,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
         } catch (error) {
           if (!isCurrent(bookId)) return;
           update((st) => ({
-            rewriting: { ...st.rewriting, [id]: { status: 'error', error: errorText(error) } },
+            rewriting: { ...st.rewriting, [id]: { status: 'error', error: errorText(error), audience } },
           }));
         }
       },
