@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Living Book"
+description = "A reading app where every paragraph of a text (up to 2000 words) can be clicked to open an adaptive dialogue with Claude, which models the text and the reader and rewrites passages to fit how the reader thinks."
+version = "1.0.0"
+id = "artifacts/living-book"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25344
+
+[services.development]
+run = "pnpm --filter @workspace/living-book run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/living-book", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/living-book/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25344"
+BASE_PATH = "/"

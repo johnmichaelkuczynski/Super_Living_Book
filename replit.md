@@ -1,6 +1,6 @@
-# [Project name]
+# Living Book
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Paste or upload a text (up to 2000 words) and discuss any paragraph with Claude, which adapts to how the reader thinks.
 
 ## Run & Operate
 
@@ -26,15 +26,17 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Claude is called with the user's own ANTHROPIC_API_KEY (their request), not a Replit AI integration.
+- No accounts and no database: text, conversations and profile live in the browser; the API is stateless.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Clickable paragraphs, selection and whole-text dialogue, an on-request model of the text, a reader profile, and reader-fitted rewrites. The product spec is the user's uploaded "NEW LIVING BOOK" note.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Use the Claude API key.
+- Bright, cheery white and light blue; no gloomy styling.
 
 ## Gotchas
 

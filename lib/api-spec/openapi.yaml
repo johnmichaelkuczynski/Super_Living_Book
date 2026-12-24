@@ -11,6 +11,60 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /book/analyze:
+    post:
+      operationId: analyzeBook
+      tags: [book]
+      summary: Build a silent model of the text and the minds it suits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookInput" }
+      responses:
+        "200":
+          description: Model of the text
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookModel" }
+        "400": { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "502": { description: Claude failed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /book/dialogue:
+    post:
+      operationId: continueDialogue
+      tags: [book]
+      summary: Get the next dialogue turn about a passage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialogueInput" }
+      responses:
+        "200":
+          description: Next turn and updated reader profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DialogueReply" }
+        "400": { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "502": { description: Claude failed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /book/rewrite:
+    post:
+      operationId: rewritePassage
+      tags: [book]
+      summary: Rewrite a passage to fit the reader
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RewriteInput" }
+      responses:
+        "200":
+          description: Rewritten passage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rewrite" }
+        "400": { description: Invalid input, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "502": { description: Claude failed, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
   /healthz:
     get:
       operationId: healthCheck
@@ -26,6 +80,103 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    ApiErrorBody:
+      type: object
+      properties: { error: { type: string } }
+      required: [error]
+    BookInput:
+      type: object
+      properties:
+        paragraphs:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items: { $ref: "#/components/schemas/Paragraph" }
+      required: [paragraphs]
+    Paragraph:
+      type: object
+      properties:
+        id: { type: string, maxLength: 40 }
+        text: { type: string, maxLength: 20000 }
+      required: [id, text]
+    BookModel:
+      type: object
+      properties:
+        title: { type: string }
+        thesis: { type: string }
+        skeleton:
+          type: array
+          items: { $ref: "#/components/schemas/SkeletonPoint" }
+        structure: { type: string, description: How the ideas depend on each other }
+        congenialMind: { type: string }
+        uncongenialMind: { type: string }
+      required: [title, thesis, skeleton, structure, congenialMind, uncongenialMind]
+    SkeletonPoint:
+      type: object
+      properties:
+        paragraphId: { type: string }
+        point: { type: string }
+      required: [paragraphId, point]
+    ReaderProfile:
+      type: object
+      properties:
+        summary: { type: string, maxLength: 6000 }
+        strengths: { type: array, maxItems: 20, items: { type: string, maxLength: 600 } }
+        struggles: { type: array, maxItems: 20, items: { type: string, maxLength: 600 } }
+        preferences: { type: array, maxItems: 20, items: { type: string, maxLength: 600 } }
+        difficulty: { type: integer, minimum: 1, maximum: 5 }
+      required: [summary, strengths, struggles, preferences, difficulty]
+    ChatMessage:
+      type: object
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string, maxLength: 8000 }
+      required: [role, content]
+    DialogueInput:
+      type: object
+      properties:
+        paragraphs:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items: { $ref: "#/components/schemas/Paragraph" }
+        scope: { type: string, enum: [paragraph, selection, whole] }
+        passage: { type: string, maxLength: 20000, description: The exact text under discussion }
+        model: { $ref: "#/components/schemas/BookModel" }
+        profile: { $ref: "#/components/schemas/ReaderProfile" }
+        messages:
+          type: array
+          maxItems: 60
+          description: Conversation so far, empty to get the opening question
+          items: { $ref: "#/components/schemas/ChatMessage" }
+      required: [paragraphs, scope, passage, messages]
+    DialogueReply:
+      type: object
+      properties:
+        message: { type: string, description: Response ending with the next question }
+        offerRewrite: { type: boolean }
+        profile: { $ref: "#/components/schemas/ReaderProfile" }
+      required: [message, offerRewrite, profile]
+    RewriteInput:
+      type: object
+      properties:
+        paragraphs:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items: { $ref: "#/components/schemas/Paragraph" }
+        passage: { type: string, maxLength: 20000 }
+        model: { $ref: "#/components/schemas/BookModel" }
+        profile: { $ref: "#/components/schemas/ReaderProfile" }
+        messages:
+          type: array
+          maxItems: 60
+          items: { $ref: "#/components/schemas/ChatMessage" }
+      required: [paragraphs, passage]
+    Rewrite:
+      type: object
+      properties: { text: { type: string } }
+      required: [text]
     HealthStatus:
       type: object
       properties:
