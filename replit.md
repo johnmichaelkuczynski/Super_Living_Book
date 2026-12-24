@@ -1,6 +1,6 @@
 # Living Book
 
-Paste or upload a text (up to 2000 words) and discuss any paragraph with Claude, which adapts to how the reader thinks.
+Paste or upload a text (up to 50,000 words; Claude prepares about 1,000 words at a time, or a selection of up to 2,000,) and discuss any paragraph with Claude, which adapts to how the reader thinks.
 
 ## Run & Operate
 

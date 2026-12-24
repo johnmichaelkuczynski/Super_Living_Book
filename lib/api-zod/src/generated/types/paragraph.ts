@@ -9,6 +9,6 @@
 export interface Paragraph {
   /** @maxLength 40 */
   id: string;
-  /** @maxLength 20000 */
+  /** @maxLength 30000 */
   text: string;
 }

@@ -1,8 +1,8 @@
-import { memo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { InlineText, Markdown, Thinking } from '@/components/prose';
-import { useBook, type Conversation, type RewriteVersion } from '@/hooks/use-book';
-import { countWords, type BookParagraph } from '@/lib/text';
+import { sectionFor, useBook, type Conversation, type RewriteVersion, type Section } from '@/hooks/use-book';
+import { chunkFrom, wordsIn, type BookParagraph } from '@/lib/text';
 import { cn } from '@/lib/utils';
 
 function PassageSurface({
@@ -142,7 +142,7 @@ function AttachedRewrites({ anchor }: { anchor: string }) {
 function noteLabel(c: Conversation): string {
   const answers = c.messages.filter((m) => m.role === 'user').length;
   const count = answers === 0 ? 'A question is waiting' : `${answers} ${answers === 1 ? 'answer' : 'answers'}`;
-  if (c.id === 'whole') return `Whole text: ${count.toLowerCase()}`;
+  if (c.id.startsWith('whole:')) return `${c.title}: ${count.toLowerCase()}`;
   if (c.id.startsWith('s:')) return `${c.title}: ${count.toLowerCase()}`;
   if (c.id.startsWith('r:')) return `On the rewrite: ${count.toLowerCase()}`;
   return count;
@@ -183,8 +183,35 @@ function Notes({ anchor }: { anchor: string }) {
   );
 }
 
+/** Marks where a prepared part begins, in a text too long to prepare at once. */
+function PartHeading({ section }: { section: Section }) {
+  const { book, analyses, analyze } = useBook();
+  const all = book?.paragraphs ?? [];
+  if (section.ids.length >= all.length) return null;
+  const paragraphs = all.filter((p) => section.ids.includes(p.id));
+  const numbers = paragraphs.filter((p) => p.n !== null).map((p) => p.n);
+  const request = analyses[section.key];
+  return (
+    <div className="my-6 flex select-none flex-wrap items-center gap-3 rounded-2xl bg-secondary px-4 py-3 text-sm font-medium text-secondary-foreground">
+      <span>
+        Prepared part: paragraphs {numbers[0]} to {numbers[numbers.length - 1]},{' '}
+        {wordsIn(paragraphs).toLocaleString('en')} words
+      </span>
+      {request?.status === 'pending' && <Thinking label="Reading this part" />}
+      {request?.status === 'error' && (
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => void analyze(section.key)}>
+          Model failed, retry
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: number }) {
-  const { conversations, rewrites, views, activeId, openParagraph } = useBook();
+  const { book, sections, currentKey, conversations, rewrites, views, activeId, openParagraph, prepareFrom } =
+    useBook();
+  const [asked, setAsked] = useState(false);
+  const prepared = Boolean(sectionFor(sections, currentKey, [paragraph.id]));
   const rootId = `p:${paragraph.id}`;
   const versions = rewrites.filter((r) => r.rootId === rootId);
   const shown = versions.find((v) => v.id === views[rootId]);
@@ -194,8 +221,18 @@ function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: numb
   );
   const heading = paragraph.kind === 'heading';
 
+  const starting = sections.filter((s) => s.ids[0] === paragraph.id);
+  const all = book?.paragraphs ?? [];
+
   return (
     <>
+      <div id={`top-${paragraph.id}`} className="scroll-mt-28">
+        {starting.map((s) => (
+          <PartHeading key={s.key} section={s} />
+        ))}
+        <Notes anchor={`top:${paragraph.id}`} />
+        <AttachedRewrites anchor={`top:${paragraph.id}`} />
+      </div>
       <section
         id={`passage-${paragraph.id}`}
         data-anchor={paragraph.id}
@@ -216,9 +253,15 @@ function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: numb
           <RewriteText key={shown.id} version={shown} />
         ) : (
           <PassageSurface
-            onOpen={() => openParagraph(paragraph)}
+            onOpen={() => (prepared ? openParagraph(paragraph) : setAsked(true))}
             active={isActive}
-            label={heading ? 'Discuss this heading' : `Discuss paragraph ${paragraph.n}`}
+            label={
+              !prepared
+                ? 'Prepare from here'
+                : heading
+                  ? 'Discuss this heading'
+                  : `Discuss paragraph ${paragraph.n}`
+            }
             testId={`paragraph-${paragraph.id}`}
             style={{ '--wake-delay': `${Math.min(index, 14) * 75}ms` } as CSSProperties}
           >
@@ -233,6 +276,19 @@ function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: numb
             )}
           </PassageSurface>
         )}
+        {asked && !prepared && (
+          <div className="rise mt-3 flex select-none flex-wrap items-center gap-3 rounded-2xl bg-muted p-4">
+            <p className="text-sm text-muted-foreground">This part has not been prepared yet.</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid={`button-prepare-${paragraph.id}`}
+              onClick={() => prepareFrom(paragraph.id)}
+            >
+              Prepare {wordsIn(chunkFrom(all, all.indexOf(paragraph))).toLocaleString('en')} words from here
+            </button>
+          </div>
+        )}
         <Notes anchor={paragraph.id} />
       </section>
       <AttachedRewrites anchor={paragraph.id} />
@@ -243,17 +299,18 @@ function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: numb
 export const BookText = memo(function BookText() {
   const { book, freshBookId } = useBook();
   if (!book) return null;
-  const words = book.paragraphs.reduce((sum, p) => sum + countWords(p.text), 0);
+  const words = wordsIn(book.paragraphs);
+  const long = words > 1000;
   return (
     <div className={cn(freshBookId === book.id && 'waking')}>
-      <div id="text-top" className="mb-12 scroll-mt-28 select-none">
+      <div className="mb-12 select-none">
         <p className="text-sm leading-relaxed text-muted-foreground" data-testid="text-book-summary">
           {words.toLocaleString('en')} {words === 1 ? 'word' : 'words'}. Read straight through, click a
           paragraph to talk about it, or select a longer stretch.
+          {long &&
+            ' Long texts are prepared about 1,000 words at a time. To work on another part, select up to 2,000 words of it.'}
         </p>
-        <Notes anchor="top" />
       </div>
-      <AttachedRewrites anchor="top" />
       {book.paragraphs.map((p, i) => (
         <Paragraph key={p.id} paragraph={p} index={i} />
       ))}

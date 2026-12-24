@@ -16,7 +16,7 @@ export interface RewriteInput {
      * @maxItems 300
      */
   paragraphs: Paragraph[];
-  /** @maxLength 20000 */
+  /** @maxLength 30000 */
   passage: string;
   model?: BookModel;
   profile?: ReaderProfile;

@@ -97,7 +97,7 @@ components:
       type: object
       properties:
         id: { type: string, maxLength: 40 }
-        text: { type: string, maxLength: 20000 }
+        text: { type: string, maxLength: 30000 }
       required: [id, text]
     BookModel:
       type: object
@@ -141,7 +141,7 @@ components:
           maxItems: 300
           items: { $ref: "#/components/schemas/Paragraph" }
         scope: { type: string, enum: [paragraph, selection, whole] }
-        passage: { type: string, maxLength: 20000, description: The exact text under discussion }
+        passage: { type: string, maxLength: 30000, description: The exact text under discussion }
         model: { $ref: "#/components/schemas/BookModel" }
         profile: { $ref: "#/components/schemas/ReaderProfile" }
         messages:
@@ -165,7 +165,7 @@ components:
           minItems: 1
           maxItems: 300
           items: { $ref: "#/components/schemas/Paragraph" }
-        passage: { type: string, maxLength: 20000 }
+        passage: { type: string, maxLength: 30000 }
         model: { $ref: "#/components/schemas/BookModel" }
         profile: { $ref: "#/components/schemas/ReaderProfile" }
         messages:

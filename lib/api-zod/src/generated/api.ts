@@ -13,7 +13,7 @@ import * as zod from 'zod';
  */
 export const analyzeBookBodyParagraphsItemIdMax = 40;
 
-export const analyzeBookBodyParagraphsItemTextMax = 20000;
+export const analyzeBookBodyParagraphsItemTextMax = 30000;
 
 export const analyzeBookBodyParagraphsMin = 1;
 export const analyzeBookBodyParagraphsMax = 300;
@@ -45,12 +45,12 @@ export const AnalyzeBookResponse = zod.object({
  */
 export const continueDialogueBodyParagraphsItemIdMax = 40;
 
-export const continueDialogueBodyParagraphsItemTextMax = 20000;
+export const continueDialogueBodyParagraphsItemTextMax = 30000;
 
 export const continueDialogueBodyParagraphsMin = 1;
 export const continueDialogueBodyParagraphsMax = 300;
 
-export const continueDialogueBodyPassageMax = 20000;
+export const continueDialogueBodyPassageMax = 30000;
 
 export const continueDialogueBodyProfileSummaryMax = 6000;
 
@@ -143,12 +143,12 @@ export const ContinueDialogueResponse = zod.object({
  */
 export const rewritePassageBodyParagraphsItemIdMax = 40;
 
-export const rewritePassageBodyParagraphsItemTextMax = 20000;
+export const rewritePassageBodyParagraphsItemTextMax = 30000;
 
 export const rewritePassageBodyParagraphsMin = 1;
 export const rewritePassageBodyParagraphsMax = 300;
 
-export const rewritePassageBodyPassageMax = 20000;
+export const rewritePassageBodyPassageMax = 30000;
 
 export const rewritePassageBodyProfileSummaryMax = 6000;
 

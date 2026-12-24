@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { MessageSquareText } from 'lucide-react';
-import { useBook } from '@/hooks/use-book';
-import { countWords } from '@/lib/text';
+import { sectionFor, useBook } from '@/hooks/use-book';
+import { countWords, SECTION_LIMIT, SECTION_PARAGRAPHS, wordsIn } from '@/lib/text';
 
 interface Picked {
   text: string;
@@ -27,7 +27,8 @@ function readSelection(container: HTMLElement): Picked | null {
     if (el.contains(range.startContainer)) clip.setStart(range.startContainer, range.startOffset);
     if (el.contains(range.endContainer)) clip.setEnd(range.endContainer, range.endOffset);
     const text = clip.toString().trim();
-    const anchor = el.closest<HTMLElement>('[data-anchor]')?.dataset.anchor;
+    // A rewrite of a whole part hangs from its first paragraph.
+    const anchor = el.closest<HTMLElement>('[data-anchor]')?.dataset.anchor?.replace(/^top:/, '');
     if (!text || !anchor) continue;
     parts.push(text);
     if (!anchors.includes(anchor)) anchors.push(anchor);
@@ -37,7 +38,7 @@ function readSelection(container: HTMLElement): Picked | null {
   const rect = range.getBoundingClientRect();
   return {
     text,
-    paragraphIds: anchors.filter((a) => a !== 'top'),
+    paragraphIds: anchors,
     anchor: anchors[anchors.length - 1],
     top: rect.top,
     bottom: rect.bottom,
@@ -56,7 +57,7 @@ export function SelectionPrompt({
   phoneBottom: number;
   rightLimit: number;
 }) {
-  const { openSelection } = useBook();
+  const { book, sections, currentKey, openSelection, prepare } = useBook();
   const [picked, setPicked] = useState<Picked | null>(null);
 
   useEffect(() => {
@@ -100,21 +101,36 @@ export function SelectionPrompt({
     ? { bottom: phoneBottom + 14, left: '50%' }
     : { top: Math.min(top, viewport - 64), left: Math.min(Math.max(picked.center, 120), rightLimit - 120) };
 
+  const ready = Boolean(sectionFor(sections, currentKey, picked.paragraphIds));
+  // Preparing takes whole paragraphs, so the count is of those the selection touches.
+  const all = book?.paragraphs ?? [];
+  const indices = picked.paragraphIds.map((id) => all.findIndex((x) => x.id === id));
+  const block = all.slice(Math.min(...indices), Math.max(...indices) + 1);
+  const words = wordsIn(block);
+  const tooLong = !ready && (words > SECTION_LIMIT || block.length > SECTION_PARAGRAPHS);
+  const count = words.toLocaleString('en');
+
   return (
     <div className="fixed z-40 -translate-x-1/2" style={position}>
       <button
         type="button"
         className="btn btn-primary rise shadow-lg"
         data-testid="button-discuss-selection"
+        disabled={tooLong}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => {
-          openSelection(picked.text, picked.paragraphIds, picked.anchor);
+          if (ready) openSelection(picked.text, picked.paragraphIds, picked.anchor);
+          else prepare(picked.paragraphIds);
           window.getSelection()?.removeAllRanges();
           setPicked(null);
         }}
       >
         <MessageSquareText className="size-4" aria-hidden="true" />
-        Discuss this selection
+        {ready
+          ? 'Discuss this selection'
+          : tooLong
+            ? `${count} words selected; the limit is ${SECTION_LIMIT.toLocaleString('en')}`
+            : `Prepare this part (${count} words)`}
       </button>
     </div>
   );

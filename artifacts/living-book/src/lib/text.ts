@@ -1,6 +1,12 @@
-export const WORD_LIMIT = 2000;
-export const PASSAGE_LIMIT = 20000;
-const MAX_PARAGRAPHS = 300;
+/** The longest text that can be opened. */
+export const WORD_LIMIT = 50000;
+/** A long text is prepared one part at a time. */
+export const CHUNK_WORDS = 1000;
+/** The most a reader can select to be prepared at once (the server enforces it too). */
+export const SECTION_LIMIT = 2000;
+export const SECTION_PARAGRAPHS = 300;
+export const PASSAGE_LIMIT = 30000;
+const PIECE_WORDS = 500;
 
 export interface BookParagraph {
   id: string;
@@ -42,6 +48,28 @@ function looksLikeHeading(text: string, next: string | undefined): boolean {
   );
 }
 
+/** Breaks an oversized block at sentence ends, so that a part stays near its size. */
+function bySentences(block: string): string[] {
+  if (countWords(block) <= PIECE_WORDS) return [block];
+  const sentences = block.match(/[\s\S]*?(?:[.!?…]["”’')\]]*(?=\s)|$)/g) ?? [block];
+  const out: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    // Text with no punctuation at all is cut by words instead.
+    const words = sentence.split(/(\s+)/);
+    for (let i = 0; i < words.length; i += PIECE_WORDS * 2) {
+      const part = words.slice(i, i + PIECE_WORDS * 2).join('');
+      if (current && countWords(current) + countWords(part) > PIECE_WORDS) {
+        out.push(current.trim());
+        current = '';
+      }
+      current += part;
+    }
+  }
+  if (current.trim()) out.push(current.trim());
+  return out;
+}
+
 export function splitParagraphs(source: string): BookParagraph[] {
   const text = source.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').trim();
   let blocks = text.split(/\n[^\S\n]*\n\s*/);
@@ -56,22 +84,14 @@ export function splitParagraphs(source: string): BookParagraph[] {
       pieces.push(rest.slice(0, cut).trim());
       rest = rest.slice(cut + 1).trim();
     }
-    const tidy = tidyBlock(rest);
-    for (let i = 0; i < tidy.length; i += PASSAGE_LIMIT) {
-      pieces.push(tidy.slice(i, i + PASSAGE_LIMIT));
+    for (const piece of bySentences(tidyBlock(rest))) {
+      for (let i = 0; i < piece.length; i += PASSAGE_LIMIT) {
+        pieces.push(piece.slice(i, i + PASSAGE_LIMIT));
+      }
     }
   }
 
-  let merged = pieces.filter((p) => p.trim());
-  if (merged.length > MAX_PARAGRAPHS) {
-    const size = Math.ceil(merged.length / MAX_PARAGRAPHS);
-    const grouped: string[] = [];
-    for (let i = 0; i < merged.length; i += size) {
-      grouped.push(merged.slice(i, i + size).join('\n'));
-    }
-    merged = grouped;
-  }
-
+  const merged = pieces.filter((p) => p.trim());
   let n = 0;
   return merged.map((piece, i) => {
     const marked = MD_HEADING.test(piece) && !piece.includes('\n');
@@ -87,4 +107,20 @@ export function splitParagraphs(source: string): BookParagraph[] {
 
 export function fullText(paragraphs: BookParagraph[]): string {
   return paragraphs.map((p) => p.text).join('\n\n').slice(0, PASSAGE_LIMIT);
+}
+
+export function wordsIn(paragraphs: BookParagraph[]): number {
+  return paragraphs.reduce((sum, p) => sum + countWords(p.text), 0);
+}
+
+/** About 1,000 words of whole paragraphs, beginning at `start`. */
+export function chunkFrom(paragraphs: BookParagraph[], start: number): BookParagraph[] {
+  let words = 0;
+  let end = start;
+  while (end < paragraphs.length && end - start < SECTION_PARAGRAPHS) {
+    words += countWords(paragraphs[end].text);
+    if (words > CHUNK_WORDS && end > start) break;
+    end += 1;
+  }
+  return paragraphs.slice(start, end);
 }

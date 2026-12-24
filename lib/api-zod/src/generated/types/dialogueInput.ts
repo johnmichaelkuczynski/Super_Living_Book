@@ -20,7 +20,7 @@ export interface DialogueInput {
   scope: DialogueInputScope;
   /**
      * The exact text under discussion
-     * @maxLength 20000
+     * @maxLength 30000
      */
   passage: string;
   model?: BookModel;

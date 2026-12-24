@@ -22,7 +22,9 @@ function scrollToElement(id: string, visibleBottom: number) {
 }
 
 function Header() {
-  const { model, analysis, activeId, openWhole, closeBook } = useBook();
+  const { book, sections, currentKey, model, analysis, activeId, openWhole, closeBook } = useBook();
+  const current = sections.find((s) => s.key === currentKey);
+  const partial = current && current.ids.length < (book?.paragraphs.length ?? 0);
   const modelLabel = model ? 'See the model' : analysis?.status === 'error' ? 'Model failed, retry' : 'Building the model';
   const modelShort = model ? 'Model' : analysis?.status === 'error' ? 'Retry' : 'Building';
   return (
@@ -33,12 +35,12 @@ function Header() {
       <button
         type="button"
         onClick={openWhole}
-        aria-pressed={activeId === 'whole'}
+        aria-pressed={Boolean(activeId?.startsWith('whole:'))}
         className="btn btn-primary btn-sm mr-auto sm:mr-2"
         data-testid="button-whole-text"
       >
         <BookOpenText className="size-4" aria-hidden="true" />
-        Whole text
+        {partial ? 'This part' : 'Whole text'}
       </button>
       <ModelDialog
         trigger={
@@ -118,13 +120,13 @@ export function Reader() {
     ? null
     : conversation.id.startsWith('r:')
       ? `rewrite-${conversation.id.slice(2)}`
-      : conversation.anchor === 'top'
-        ? 'text-top'
+      : conversation.anchor.startsWith('top:')
+        ? `top-${conversation.anchor.slice(4)}`
         : `passage-${conversation.paragraphIds[0] ?? conversation.anchor}`;
 
   // Once the text has made room for the window, keep the passage in sight.
   useEffect(() => {
-    if (!target || mode !== 'open' || target === 'text-top') return;
+    if (!target || mode !== 'open' || target.startsWith('top-')) return;
     const frameId = requestAnimationFrame(() => {
       const el = document.getElementById(target);
       if (!el) return;

@@ -75,7 +75,7 @@ export function ModelDialog({ trigger }: { trigger: ReactNode }) {
               {model.title}
             </DialogTitle>
             <DialogDescription className="mt-2 text-muted-foreground">
-              How Claude currently understands this text.
+              How Claude currently understands this part of the text.
             </DialogDescription>
             <Part title="Thesis"><p>{model.thesis}</p></Part>
             <Part title="What each paragraph says">
@@ -113,7 +113,7 @@ export function ModelDialog({ trigger }: { trigger: ReactNode }) {
             <DialogDescription className="mt-3 text-base">
               Claude is working out how the argument fits together. You can read and discuss in the meantime.
             </DialogDescription>
-            <div className="mt-6"><Thinking label="Reading the whole text" /></div>
+            <div className="mt-6"><Thinking label="Reading this part" /></div>
             <div className="mt-8 space-y-3" aria-hidden="true">
               {['w-full', 'w-11/12', 'w-full', 'w-3/5'].map((w, i) => (
                 <div key={i} className={cn('h-4 animate-pulse rounded-full bg-secondary motion-reduce:animate-none', w)} />

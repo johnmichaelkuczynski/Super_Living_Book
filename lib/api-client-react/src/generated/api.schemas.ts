@@ -12,7 +12,7 @@ export interface ApiErrorBody {
 export interface Paragraph {
   /** @maxLength 40 */
   id: string;
-  /** @maxLength 20000 */
+  /** @maxLength 30000 */
   text: string;
 }
 
@@ -96,7 +96,7 @@ export interface DialogueInput {
   scope: DialogueInputScope;
   /**
      * The exact text under discussion
-     * @maxLength 20000
+     * @maxLength 30000
      */
   passage: string;
   model?: BookModel;
@@ -121,7 +121,7 @@ export interface RewriteInput {
      * @maxItems 300
      */
   paragraphs: Paragraph[];
-  /** @maxLength 20000 */
+  /** @maxLength 30000 */
   passage: string;
   model?: BookModel;
   profile?: ReaderProfile;

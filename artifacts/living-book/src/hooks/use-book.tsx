@@ -18,7 +18,16 @@ import {
   type ReaderProfile,
 } from '@workspace/api-client-react';
 import { load, save } from '@/lib/storage';
-import { fullText, PASSAGE_LIMIT, splitParagraphs, type BookParagraph } from '@/lib/text';
+import {
+  chunkFrom,
+  fullText,
+  PASSAGE_LIMIT,
+  SECTION_LIMIT,
+  SECTION_PARAGRAPHS,
+  splitParagraphs,
+  wordsIn,
+  type BookParagraph,
+} from '@/lib/text';
 
 export interface Message extends ChatMessage {
   offerRewrite?: boolean;
@@ -34,6 +43,15 @@ export interface Subject {
   /** The paragraph it hangs from in the text, or 'top'. */
   anchor: string;
   paragraphIds: string[];
+  /** The prepared part that gives Claude its context. */
+  sectionKey: string;
+}
+
+/** A run of paragraphs that has been prepared for discussion. */
+export interface Section {
+  key: string;
+  ids: string[];
+  model: BookModel | null;
 }
 
 export interface Conversation extends Subject {
@@ -47,6 +65,7 @@ export interface RewriteVersion {
   title: string;
   paragraphIds: string[];
   text: string;
+  sectionKey: string;
 }
 
 interface Book {
@@ -56,7 +75,8 @@ interface Book {
 
 interface Saved {
   book: Book | null;
-  model: BookModel | null;
+  sections: Section[];
+  currentKey: string | null;
   conversations: Record<string, Conversation>;
   rewrites: RewriteVersion[];
   /** rootId -> the rewrite on display; absent means the original. */
@@ -68,7 +88,7 @@ export type WindowMode = 'open' | 'collapsed' | 'minimized';
 
 interface State extends Saved {
   profile: ReaderProfile | null;
-  analysis: Request | null;
+  analyses: Record<string, Request>;
   replies: Record<string, Request>;
   rewriting: Record<string, Request>;
   activeId: string | null;
@@ -79,14 +99,49 @@ interface State extends Saved {
   draftVersion: number;
 }
 
-const EMPTY: Saved = { book: null, model: null, conversations: {}, rewrites: [], views: {} };
+const EMPTY: Saved = {
+  book: null,
+  sections: [],
+  currentKey: null,
+  conversations: {},
+  rewrites: [],
+  views: {},
+};
+
+function makeSection(paragraphs: BookParagraph[]): Section {
+  return {
+    key: `${paragraphs[0].id}-${paragraphs[paragraphs.length - 1].id}`,
+    ids: paragraphs.map((p) => p.id),
+    model: null,
+  };
+}
+
+/** The part holding all these paragraphs: the current one if it does, else the newest. */
+export function sectionFor(
+  sections: Section[],
+  currentKey: string | null,
+  ids: string[],
+): Section | undefined {
+  const holds = (s: Section) => ids.every((id) => s.ids.includes(id));
+  const current = sections.find((s) => s.key === currentKey);
+  if (current && holds(current)) return current;
+  return [...sections].reverse().find(holds);
+}
 
 function initialState(): State {
+  const saved = { ...EMPTY, ...load<Saved>('book', EMPTY) };
+  // A text saved before parts existed starts again from its first part.
+  if (saved.book && !saved.sections?.length) {
+    const first = makeSection(chunkFrom(saved.book.paragraphs, 0));
+    saved.sections = [first];
+    saved.currentKey = first.key;
+    delete saved.conversations['whole'];
+    saved.rewrites = saved.rewrites.filter((r) => r.anchor !== 'top');
+  }
   return {
-    ...EMPTY,
-    ...load<Saved>('book', EMPTY),
+    ...saved,
     profile: load<ReaderProfile | null>('profile', null),
-    analysis: null,
+    analyses: {},
     replies: {},
     rewriting: {},
     activeId: null,
@@ -115,7 +170,17 @@ function forApi(messages: Message[]): ChatMessage[] {
   return messages.slice(-60).map(({ role, content }) => ({ role, content: content.slice(0, 7900) }));
 }
 
-const paragraphsForApi = (book: Book) => book.paragraphs.map(({ id, text }) => ({ id, text }));
+const sectionParagraphs = (book: Book, section: Section) =>
+  book.paragraphs.filter((p) => section.ids.includes(p.id));
+
+/** The context sent with a request: one part, never the whole of a long text. */
+function contextFor(s: State, sectionKey: string) {
+  const section = s.sections.find((x) => x.key === sectionKey) ?? s.sections[0];
+  return {
+    paragraphs: sectionParagraphs(s.book!, section).map(({ id, text }) => ({ id, text })),
+    model: section.model ?? undefined,
+  };
+}
 
 function needsReply(conversation: Conversation): boolean {
   return conversation.messages[conversation.messages.length - 1]?.role !== 'assistant';
@@ -129,10 +194,10 @@ function useBookStore() {
     setState(stateRef.current);
   }, []);
 
-  const { book, model, conversations, rewrites, views, profile } = state;
+  const { book, sections, currentKey, conversations, rewrites, views, profile } = state;
   useEffect(() => {
-    save('book', book ? { book, model, conversations, rewrites, views } : null);
-  }, [book, model, conversations, rewrites, views]);
+    save('book', book ? { book, sections, currentKey, conversations, rewrites, views } : null);
+  }, [book, sections, currentKey, conversations, rewrites, views]);
   useEffect(() => save('profile', profile), [profile]);
 
   // mutateAsync settles once per call, so overlapping requests each land home.
@@ -142,29 +207,40 @@ function useBookStore() {
   const callsRef = useRef({ analyzeAsync, dialogueAsync, rewriteAsync });
   callsRef.current = { analyzeAsync, dialogueAsync, rewriteAsync };
 
-  const analyzingRef = useRef<string | null>(null);
+  const analyzingRef = useRef(new Set<string>());
   const profileEpoch = useRef(0);
   const draftsRef = useRef<Record<string, string>>(load('drafts', {}));
 
   const actions = useMemo(() => {
     const isCurrent = (bookId: string) => stateRef.current.book?.id === bookId;
 
-    async function analyze() {
+    async function analyze(sectionKey = stateRef.current.currentKey) {
       const current = stateRef.current.book;
-      if (!current || analyzingRef.current === current.id) return;
-      analyzingRef.current = current.id;
-      update(() => ({ analysis: { status: 'pending' } }));
+      const section = stateRef.current.sections.find((x) => x.key === sectionKey);
+      if (!current || !section) return;
+      const { key } = section;
+      const call = `${current.id}:${key}`;
+      if (analyzingRef.current.has(call)) return;
+      analyzingRef.current.add(call);
+      update((s) => ({ analyses: { ...s.analyses, [key]: { status: 'pending' } } }));
       try {
         const result = await callsRef.current.analyzeAsync({
-          data: { paragraphs: paragraphsForApi(current) },
+          data: { paragraphs: contextFor(stateRef.current, key).paragraphs },
         });
-        if (isCurrent(current.id)) update(() => ({ model: result, analysis: null }));
+        if (isCurrent(current.id)) {
+          update((s) => ({
+            sections: s.sections.map((x) => (x.key === key ? { ...x, model: result } : x)),
+            analyses: without(s.analyses, key),
+          }));
+        }
       } catch (error) {
         if (isCurrent(current.id)) {
-          update(() => ({ analysis: { status: 'error', error: errorText(error) } }));
+          update((s) => ({
+            analyses: { ...s.analyses, [key]: { status: 'error', error: errorText(error) } },
+          }));
         }
       } finally {
-        if (analyzingRef.current === current.id) analyzingRef.current = null;
+        analyzingRef.current.delete(call);
       }
     }
 
@@ -178,10 +254,9 @@ function useBookStore() {
       try {
         const reply = await callsRef.current.dialogueAsync({
           data: {
-            paragraphs: paragraphsForApi(s.book),
+            ...contextFor(s, conversation.sectionKey),
             scope: conversation.scope,
             passage: conversation.passage,
-            model: s.model ?? undefined,
             profile: s.profile ?? undefined,
             messages: forApi(conversation.messages),
           },
@@ -218,6 +293,9 @@ function useBookStore() {
       update((s) => ({
         activeId: id,
         mode: 'open',
+        currentKey: s.sections.some((x) => x.key === conversation.sectionKey)
+          ? conversation.sectionKey
+          : s.currentKey,
         views: id.startsWith('r:') ? { ...s.views, [conversation.rootId]: id.slice(2) } : s.views,
       }));
       if (needsReply(conversation) && !stateRef.current.replies[id]) void requestReply(id);
@@ -273,10 +351,13 @@ function useBookStore() {
         const id = newId();
         draftsRef.current = {};
         save('drafts', null);
+        const first = makeSection(chunkFrom(paragraphs, 0));
         update(() => ({
           ...EMPTY,
           book: { id, paragraphs },
-          analysis: null,
+          sections: [first],
+          currentKey: first.key,
+          analyses: {},
           replies: {},
           rewriting: {},
           activeId: null,
@@ -290,24 +371,57 @@ function useBookStore() {
       closeBook() {
         draftsRef.current = {};
         save('drafts', null);
-        update(() => ({ ...EMPTY, analysis: null, replies: {}, rewriting: {}, activeId: null }));
+        update(() => ({ ...EMPTY, analyses: {}, replies: {}, rewriting: {}, activeId: null }));
+      },
+
+      /** Prepares a part, or returns to it if it has been prepared before. */
+      prepare(paragraphIds: string[]) {
+        const s = stateRef.current;
+        if (!s.book) return;
+        const all = s.book.paragraphs;
+        const indices = paragraphIds.map((id) => all.findIndex((p) => p.id === id)).filter((i) => i >= 0);
+        if (indices.length === 0) return;
+        const chosen = all.slice(Math.min(...indices), Math.max(...indices) + 1);
+        if (wordsIn(chosen) > SECTION_LIMIT || chosen.length > SECTION_PARAGRAPHS) return;
+        const section = makeSection(chosen);
+        const known = s.sections.find((x) => x.key === section.key);
+        update((st) => ({
+          sections: known ? st.sections : [...st.sections, section],
+          currentKey: section.key,
+          activeId: null,
+          reveal: { elementId: `top-${chosen[0].id}` },
+        }));
+        if (!known?.model) void analyze(section.key);
+      },
+
+      prepareFrom(paragraphId: string) {
+        const all = stateRef.current.book?.paragraphs ?? [];
+        const start = all.findIndex((p) => p.id === paragraphId);
+        if (start >= 0) this.prepare(chunkFrom(all, start).map((p) => p.id));
       },
 
       openWhole() {
-        const current = stateRef.current.book;
-        if (!current) return;
+        const s = stateRef.current;
+        const section = s.sections.find((x) => x.key === s.currentKey);
+        if (!s.book || !section) return;
+        const paragraphs = sectionParagraphs(s.book, section);
+        const everything = paragraphs.length === s.book.paragraphs.length;
         openSubject({
-          id: 'whole',
-          rootId: 'whole',
+          id: `whole:${section.key}`,
+          rootId: `whole:${section.key}`,
           scope: 'whole',
-          passage: fullText(current.paragraphs),
-          title: 'Whole text',
-          anchor: 'top',
+          passage: fullText(paragraphs),
+          title: everything ? 'Whole text' : 'This part',
+          anchor: `top:${section.ids[0]}`,
           paragraphIds: [],
+          sectionKey: section.key,
         });
       },
 
       openParagraph(p: BookParagraph) {
+        const s = stateRef.current;
+        const section = sectionFor(s.sections, s.currentKey, [p.id]);
+        if (!section) return;
         openSubject({
           id: `p:${p.id}`,
           rootId: `p:${p.id}`,
@@ -316,6 +430,7 @@ function useBookStore() {
           title: p.n === null ? 'Heading' : `Paragraph ${p.n}`,
           anchor: p.id,
           paragraphIds: [p.id],
+          sectionKey: section.key,
         });
       },
 
@@ -337,8 +452,11 @@ function useBookStore() {
             : first === last
               ? `From paragraph ${first}`
               : `Paragraphs ${first} to ${last}`;
+        const section = sectionFor(s.sections, s.currentKey, paragraphIds);
+        const sectionKey = section?.key ?? s.currentKey;
+        if (!sectionKey) return;
         const id = `s:${newId()}`;
-        openSubject({ id, rootId: id, scope: 'selection', passage, title, anchor, paragraphIds });
+        openSubject({ id, rootId: id, scope: 'selection', passage, title, anchor, paragraphIds, sectionKey });
       },
 
       openRewrite(r: RewriteVersion) {
@@ -350,6 +468,7 @@ function useBookStore() {
           title: `${r.title}, rewritten`,
           anchor: r.anchor,
           paragraphIds: r.paragraphIds,
+          sectionKey: r.sectionKey,
         });
       },
 
@@ -405,9 +524,8 @@ function useBookStore() {
         try {
           const result = await callsRef.current.rewriteAsync({
             data: {
-              paragraphs: paragraphsForApi(s.book),
+              ...contextFor(s, conversation.sectionKey),
               passage: conversation.passage,
-              model: s.model ?? undefined,
               profile: s.profile ?? undefined,
               messages: forApi(conversation.messages),
             },
@@ -419,6 +537,7 @@ function useBookStore() {
             anchor: conversation.anchor,
             title: conversation.title.replace(/, rewritten$/, ''),
             paragraphIds: conversation.paragraphIds,
+            sectionKey: conversation.sectionKey,
             text: result.text,
           };
           dismissOffer(id);
@@ -445,10 +564,20 @@ function useBookStore() {
 
   // A reload can interrupt the analysis; pick it up again quietly.
   useEffect(() => {
-    if (stateRef.current.book && !stateRef.current.model) void actions.analyze();
+    const { book, sections, currentKey } = stateRef.current;
+    const current = sections.find((x) => x.key === currentKey);
+    if (book && current && !current.model) void actions.analyze();
   }, [actions]);
 
-  return useMemo(() => ({ ...state, ...actions }), [state, actions]);
+  return useMemo(() => {
+    const current = state.sections.find((x) => x.key === state.currentKey);
+    return {
+      ...state,
+      ...actions,
+      model: current?.model ?? null,
+      analysis: (current && state.analyses[current.key]) || null,
+    };
+  }, [state, actions]);
 }
 
 type BookStore = ReturnType<typeof useBookStore>;
