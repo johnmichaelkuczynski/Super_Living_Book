@@ -45,3 +45,8 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+## Standing book
+
+- `/` takes the reader's own text; `/theoretical-knowledge` is the author's book, pre-loaded, with the same features. The reader profile is shared.
+- Its text is `artifacts/living-book/src/books/theoretical-knowledge.json`, laid out by `scripts/src/build-standing-book.py`. Do not change the author's wording without being asked.

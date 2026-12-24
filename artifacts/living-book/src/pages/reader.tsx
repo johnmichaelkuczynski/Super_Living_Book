@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { BookOpenText, FilePlus2, Network, UserRound } from 'lucide-react';
 import { BookText } from '@/components/book-text';
+import { PageTabs } from '@/components/page-tabs';
 import { DialogueWindow, type WindowFrame } from '@/components/dialogue-window';
 import { ConfirmDialog, ModelDialog, ProfileDialog } from '@/components/panels';
 import { SelectionPrompt } from '@/components/selection-prompt';
@@ -21,22 +22,44 @@ function scrollToElement(id: string, visibleBottom: number) {
   el.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
 }
 
+function ChapterMenu() {
+  const { book } = useBook();
+  const chapters = book?.paragraphs.filter((p) => p.kind === 'heading' && /^(Chapter \d|Notes$)/.test(p.text)) ?? [];
+  return (
+    <select
+      aria-label="Go to chapter"
+      value=""
+      onChange={(e) => document.getElementById(`top-${e.target.value}`)?.scrollIntoView({ block: 'start' })}
+      className="h-9 w-28 rounded-xl border border-border bg-card px-2 text-sm font-semibold text-primary sm:w-36"
+      data-testid="select-chapter"
+    >
+      <option value="" disabled>
+        Chapters
+      </option>
+      {chapters.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.text}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Header() {
-  const { book, sections, currentKey, model, analysis, activeId, openWhole, closeBook } = useBook();
+  const { shelf, book, sections, currentKey, model, analysis, activeId, openWhole, closeBook } = useBook();
   const current = sections.find((s) => s.key === currentKey);
   const partial = current && current.ids.length < (book?.paragraphs.length ?? 0);
   const modelLabel = model ? 'See the model' : analysis?.status === 'error' ? 'Model failed, retry' : 'Building the model';
   const modelShort = model ? 'Model' : analysis?.status === 'error' ? 'Retry' : 'Building';
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-border bg-background px-2 md:px-5">
-      <span className="mr-auto hidden font-serif text-xl font-medium tracking-tight text-primary sm:block">
-        Living Book
-      </span>
+      <PageTabs className="mr-auto hidden! lg:inline-flex!" />
+      {shelf === 'standing' && <ChapterMenu />}
       <button
         type="button"
         onClick={openWhole}
         aria-pressed={Boolean(activeId?.startsWith('whole:'))}
-        className="btn btn-primary btn-sm mr-auto sm:mr-2"
+        className="btn btn-primary btn-sm mr-auto lg:mr-2"
         data-testid="button-whole-text"
       >
         <BookOpenText className="size-4" aria-hidden="true" />
@@ -62,7 +85,7 @@ function Header() {
           </button>
         }
       />
-      <ConfirmDialog
+      {shelf === 'own' && <ConfirmDialog
         trigger={
           <button type="button" className="btn btn-quiet btn-sm px-2.5!" aria-label="New text" title="New text" data-testid="button-new-text">
             <FilePlus2 className="size-4" aria-hidden="true" />
@@ -77,7 +100,7 @@ function Header() {
           window.scrollTo(0, 0);
         }}
         testId="new-text"
-      />
+      />}
     </header>
   );
 }
@@ -149,6 +172,9 @@ export function Reader() {
 
   return (
     <div className="min-h-[100dvh]">
+      <div className="flex justify-center border-b border-border bg-background px-2 py-2 lg:hidden">
+        <PageTabs />
+      </div>
       <Header />
       <main style={{ paddingRight: reserved, paddingBottom: sheet }}>
         <div className="mx-auto max-w-[54rem] md:px-5 md:py-8">

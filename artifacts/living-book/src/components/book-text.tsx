@@ -2,6 +2,7 @@ import { memo, useRef, useState, type CSSProperties, type ReactNode } from 'reac
 import { MessageSquareText } from 'lucide-react';
 import { InlineText, Markdown, Thinking } from '@/components/prose';
 import { sectionFor, useBook, type Conversation, type RewriteVersion, type Section } from '@/hooks/use-book';
+import { STANDING_BOOK } from '@/lib/shelves';
 import { chunkFrom, wordsIn, type BookParagraph } from '@/lib/text';
 import { cn } from '@/lib/utils';
 
@@ -297,13 +298,21 @@ function Paragraph({ paragraph, index }: { paragraph: BookParagraph; index: numb
 }
 
 export const BookText = memo(function BookText() {
-  const { book, freshBookId } = useBook();
+  const { shelf, book, freshBookId } = useBook();
   if (!book) return null;
   const words = wordsIn(book.paragraphs);
   const long = words > 1000;
   return (
     <div className={cn(freshBookId === book.id && 'waking')}>
       <div className="mb-12 select-none">
+        {shelf === 'standing' && (
+          <header className="mb-8">
+            <h1 className="font-serif text-4xl font-light leading-tight tracking-tight text-primary md:text-5xl">
+              {STANDING_BOOK.title}
+            </h1>
+            <p className="mt-3 font-serif text-lg text-secondary-foreground">{STANDING_BOOK.author}</p>
+          </header>
+        )}
         <p className="text-sm leading-relaxed text-muted-foreground" data-testid="text-book-summary">
           {words.toLocaleString('en')} {words === 1 ? 'word' : 'words'}. Read straight through, click a
           paragraph to talk about it, or select a longer stretch.

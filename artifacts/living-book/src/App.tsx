@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { BookProvider, useBook } from '@/hooks/use-book';
 import { Intake } from '@/pages/intake';
+import { STANDING_PATH } from '@/lib/shelves';
 import NotFound from '@/pages/not-found';
 import { Reader } from '@/pages/reader';
 import {
@@ -21,6 +22,10 @@ function Home() {
   return book ? <Reader key={book.id} /> : <Intake />;
 }
 
+function Standing() {
+  return <Reader key="standing" />;
+}
+
 function Router() {
   return (
     // Keep a shared shell (sidebar, navbar) outside the boundary so it
@@ -28,6 +33,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path={STANDING_PATH} component={Standing} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

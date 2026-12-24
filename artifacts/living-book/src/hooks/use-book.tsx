@@ -18,6 +18,9 @@ import {
   type ReaderProfile,
 } from '@workspace/api-client-react';
 import { load, save } from '@/lib/storage';
+import { profileStore, useProfile } from '@/lib/profile-store';
+import { STANDING_BOOK, STANDING_PATH } from '@/lib/shelves';
+import { useLocation } from 'wouter';
 import {
   chunkFrom,
   fullText,
@@ -87,7 +90,6 @@ export type Request = { status: 'pending' } | { status: 'error'; error: string }
 export type WindowMode = 'open' | 'collapsed' | 'minimized';
 
 interface State extends Saved {
-  profile: ReaderProfile | null;
   analyses: Record<string, Request>;
   replies: Record<string, Request>;
   rewriting: Record<string, Request>;
@@ -128,8 +130,19 @@ export function sectionFor(
   return [...sections].reverse().find(holds);
 }
 
-function initialState(): State {
-  const saved = { ...EMPTY, ...load<Saved>('book', EMPTY) };
+/** 'own' is whatever the reader brings; 'standing' is the book that is always there. */
+type Shelf = 'own' | 'standing';
+const KEYS = {
+  own: { book: 'book', drafts: 'drafts' },
+  standing: { book: 'book:standing', drafts: 'drafts:standing' },
+};
+
+function initialState(shelf: Shelf): State {
+  const saved = { ...EMPTY, ...load<Saved>(KEYS[shelf].book, EMPTY) };
+  // The standing book's text ships with the app; only the reader's work on it is stored.
+  if (shelf === 'standing') {
+    saved.book = { id: STANDING_BOOK.id, paragraphs: STANDING_BOOK.paragraphs };
+  }
   // A text saved before parts existed starts again from its first part.
   if (saved.book && !saved.sections?.length) {
     const first = makeSection(chunkFrom(saved.book.paragraphs, 0));
@@ -140,7 +153,6 @@ function initialState(): State {
   }
   return {
     ...saved,
-    profile: load<ReaderProfile | null>('profile', null),
     analyses: {},
     replies: {},
     rewriting: {},
@@ -186,19 +198,23 @@ function needsReply(conversation: Conversation): boolean {
   return conversation.messages[conversation.messages.length - 1]?.role !== 'assistant';
 }
 
-function useBookStore() {
-  const [state, setState] = useState(initialState);
+function useBookStore(shelf: Shelf, open: boolean) {
+  const [state, setState] = useState(() => initialState(shelf));
   const stateRef = useRef(state);
   const update = useCallback((change: (s: State) => Partial<State>) => {
     stateRef.current = { ...stateRef.current, ...change(stateRef.current) };
     setState(stateRef.current);
   }, []);
 
-  const { book, sections, currentKey, conversations, rewrites, views, profile } = state;
+  const { book, sections, currentKey, conversations, rewrites, views } = state;
+  const profile = useProfile();
   useEffect(() => {
-    save('book', book ? { book, sections, currentKey, conversations, rewrites, views } : null);
-  }, [book, sections, currentKey, conversations, rewrites, views]);
-  useEffect(() => save('profile', profile), [profile]);
+    const stored = shelf === 'standing' ? null : book;
+    save(
+      KEYS[shelf].book,
+      book ? { book: stored, sections, currentKey, conversations, rewrites, views } : null,
+    );
+  }, [shelf, book, sections, currentKey, conversations, rewrites, views]);
 
   // mutateAsync settles once per call, so overlapping requests each land home.
   const { mutateAsync: analyzeAsync } = useAnalyzeBook();
@@ -208,8 +224,7 @@ function useBookStore() {
   callsRef.current = { analyzeAsync, dialogueAsync, rewriteAsync };
 
   const analyzingRef = useRef(new Set<string>());
-  const profileEpoch = useRef(0);
-  const draftsRef = useRef<Record<string, string>>(load('drafts', {}));
+  const draftsRef = useRef<Record<string, string>>(load(KEYS[shelf].drafts, {}));
 
   const actions = useMemo(() => {
     const isCurrent = (bookId: string) => stateRef.current.book?.id === bookId;
@@ -249,7 +264,7 @@ function useBookStore() {
       const conversation = s.conversations[id];
       if (!s.book || !conversation || s.replies[id]?.status === 'pending') return;
       const bookId = s.book.id;
-      const epoch = profileEpoch.current;
+      const epoch = profileStore.epoch();
       update((st) => ({ replies: { ...st.replies, [id]: { status: 'pending' } } }));
       try {
         const reply = await callsRef.current.dialogueAsync({
@@ -257,11 +272,11 @@ function useBookStore() {
             ...contextFor(s, conversation.sectionKey),
             scope: conversation.scope,
             passage: conversation.passage,
-            profile: s.profile ?? undefined,
+            profile: profileStore.get() ?? undefined,
             messages: forApi(conversation.messages),
           },
         });
-        if (epoch === profileEpoch.current) update(() => ({ profile: reply.profile }));
+        profileStore.learn(reply.profile, epoch);
         if (!isCurrent(bookId)) return;
         update((st) => {
           const target = st.conversations[id];
@@ -320,7 +335,7 @@ function useBookStore() {
     function setDraft(id: string, text: string) {
       if (text) draftsRef.current[id] = text;
       else delete draftsRef.current[id];
-      save('drafts', draftsRef.current);
+      save(KEYS[shelf].drafts, draftsRef.current);
     }
 
     function patchLast(id: string, change: (m: Message) => Message) {
@@ -350,7 +365,7 @@ function useBookStore() {
         if (paragraphs.length === 0) return;
         const id = newId();
         draftsRef.current = {};
-        save('drafts', null);
+        save(KEYS[shelf].drafts, null);
         const first = makeSection(chunkFrom(paragraphs, 0));
         update(() => ({
           ...EMPTY,
@@ -370,7 +385,7 @@ function useBookStore() {
 
       closeBook() {
         draftsRef.current = {};
-        save('drafts', null);
+        save(KEYS[shelf].drafts, null);
         update(() => ({ ...EMPTY, analyses: {}, replies: {}, rewriting: {}, activeId: null }));
       },
 
@@ -526,7 +541,7 @@ function useBookStore() {
             data: {
               ...contextFor(s, conversation.sectionKey),
               passage: conversation.passage,
-              profile: s.profile ?? undefined,
+              profile: profileStore.get() ?? undefined,
               messages: forApi(conversation.messages),
             },
           });
@@ -555,36 +570,41 @@ function useBookStore() {
         }
       },
 
-      resetProfile() {
-        profileEpoch.current += 1;
-        update(() => ({ profile: null }));
-      },
+      resetProfile: () => profileStore.reset(),
     };
-  }, [update]);
+  }, [shelf, update]);
 
-  // A reload can interrupt the analysis; pick it up again quietly.
+  // Prepare on first visit, and pick up an analysis that a reload interrupted.
   useEffect(() => {
+    if (!open) return;
     const { book, sections, currentKey } = stateRef.current;
     const current = sections.find((x) => x.key === currentKey);
     if (book && current && !current.model) void actions.analyze();
-  }, [actions]);
+  }, [actions, open]);
 
   return useMemo(() => {
     const current = state.sections.find((x) => x.key === state.currentKey);
     return {
       ...state,
       ...actions,
+      shelf,
+      profile,
       model: current?.model ?? null,
       analysis: (current && state.analyses[current.key]) || null,
     };
-  }, [state, actions]);
+  }, [state, actions, shelf, profile]);
 }
 
 type BookStore = ReturnType<typeof useBookStore>;
 const BookContext = createContext<BookStore | null>(null);
 
 export function BookProvider({ children }: { children: ReactNode }) {
-  return <BookContext.Provider value={useBookStore()}>{children}</BookContext.Provider>;
+  const [location] = useLocation();
+  const standing = location === STANDING_PATH;
+  // Both stay alive, so a reply still lands if the reader changes page while waiting.
+  const own = useBookStore('own', !standing);
+  const fixed = useBookStore('standing', standing);
+  return <BookContext.Provider value={standing ? fixed : own}>{children}</BookContext.Provider>;
 }
 
 export function useBook(): BookStore {
