@@ -49,7 +49,7 @@ router.post("/book/analyze", async (req, res): Promise<void> => {
 
   try {
     const model = await askClaude(
-      `You are a close, philosophically sophisticated reader. The text may be an excerpt from a longer work. Assume every paragraph is meaningful and contains a point. Build a mental model of the text: not only what it means, but what sort of mind would find it congenial and what sort would find it alien or uncongenial (habits of thought, taste for abstraction, examples, rigor, prior commitments). Be specific to this text, not generic. Note errors or gaps honestly if there are any. Give one skeleton entry per paragraph, using the bracketed ids without brackets. Be concise. ${DATA_RULE}`,
+      `You are a close, philosophically sophisticated reader. The text may be an excerpt from a longer work. Assume every paragraph is meaningful and contains a point. Build a mental model of the text: not only what it means, but what sort of mind would find it congenial and what sort would find it alien or uncongenial (habits of thought, taste for abstraction, examples, rigor, prior commitments). Be specific to this text, not generic. Note errors or gaps honestly if there are any. Give one skeleton entry per paragraph, using the bracketed ids without brackets. The ids belong only in the paragraphId field: the reader never sees them, so never mention them anywhere else; refer to a passage by its words. Be concise. ${DATA_RULE}`,
       [{ role: "user", content: renderText(body.data.paragraphs) }],
       obj({
         title: str,

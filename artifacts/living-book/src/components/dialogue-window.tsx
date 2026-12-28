@@ -48,7 +48,8 @@ function Composer({ conversation, height }: { conversation: Conversation; height
         className="block h-full w-full resize-none rounded-2xl border border-input bg-card px-4 pb-14 pt-3 font-serif text-base leading-relaxed placeholder:text-muted-foreground focus:border-ring focus:outline-none"
         {...register('answer', { onChange: (e) => setDraft(conversation.id, e.target.value) })}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          // Enter sends; Shift+Enter breaks the line. Enter that only confirms an IME word does neither.
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             void submit();
           }
@@ -58,7 +59,7 @@ function Composer({ conversation, height }: { conversation: Conversation; height
         <span className="hidden text-xs text-muted-foreground md:inline">
           {answer.length > MAX_ANSWER - 500
             ? `${MAX_ANSWER - answer.length} characters left`
-            : 'Ctrl or Cmd + Enter to send'}
+            : 'Enter to send, Shift + Enter for a new line'}
         </span>
         <button
           type="submit"

@@ -1,0 +1,88 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "CTIABKsfLfGI3ee2J0GLp"
+uri = "file://attached_assets/generated_audio/test.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: This is Living Book."
+logical_id = "23d2c454-865c-45b4-bac7-c90aee7d08b1"
+
+[[outputs]]
+id = "DZRvrOymoFDd1ywIYQsG3"
+uri = "file://attached_assets/generated_audio/tiktok_2.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Tap any paragraph, and it asks you a question about it."
+logical_id = "12128b82-16ea-4fa4-9884-b1899b9324ac"
+
+[[outputs]]
+id = "M_sfqF5RM-Dgw8xpAbJ9Y"
+uri = "file://attached_assets/generated_audio/tiktok_4.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: If a passage is hard, have it rewritten for a fifteen year old, with vivid examples."
+logical_id = "558f910b-469d-438b-9db9-eeb596a95162"
+
+[[outputs]]
+id = "8iWUijQypAQ8EDoOZjLXn"
+uri = "file://attached_assets/generated_audio/tiktok_0.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: This is Living Book. It turns any text into something you can talk to. Paste it, type it, or upload a file."
+logical_id = "fa186f9a-19bb-484a-9a9b-c50f0f0dd45a"
+
+[[outputs]]
+id = "-mZCROm6u0bW1fQ8vMIyO"
+uri = "file://attached_assets/generated_audio/tiktok_1.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Here's a long document. It's prepared about a thousand words at a time."
+logical_id = "d26e192b-260a-4c6a-a84d-89c53cf2d982"
+
+[[outputs]]
+id = "SG66bDY43tMfgiZITqYMu"
+uri = "file://attached_assets/generated_audio/tiktok_3.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Answer in your own words. It responds, asks another question, and adjusts to how you think."
+logical_id = "4a1d37b2-293d-49f2-be93-52037f1fb224"
+
+[[outputs]]
+id = "zUXOxpHCz45kuivkwRqJT"
+uri = "file://attached_assets/generated_audio/tiktok_6.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: A second page has a book already loaded: Theoretical Knowledge and Inductive Inference. Everything works there too."
+logical_id = "929a0b29-5c45-4085-a211-b5e5f9e697e4"
+
+[[outputs]]
+id = "RrBEKZlcZa9Z50E38DV2K"
+uri = "file://attached_assets/generated_audio/tiktok_5.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: It also builds a model of the argument: and of the kind of mind it suits, and the kind it doesn't."
+logical_id = "6080e2d3-b1e0-410c-b32e-053fa187a934"
+
+[[outputs]]
+id = "YtyLLClhQPMpccP0ie5xF"
+uri = "file://attached_assets/generated_audio/tiktok_3_2.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Answer in your own words, and just hit enter. It responds, asks another question, and adjusts to how you think."
+logical_id = "0c1a1113-a43e-4513-8a16-3551c696f06a"
+
+[[outputs]]
+id = "umhTHSyXf0vQDUZb4L8o7"
+uri = "file://exports/living-book-tiktok.mp4"
+type = "video"
+title = "Living Book TikTok video"
+description = "52-second vertical video of the app in use, with voiceover and no music."
+logical_id = "c6934432-38f7-463a-bb67-8d64e354d311"
+content_hash = "sha256:ec8e9e890b738140af5ef924dff15a577b57a53a27c74bfd0770fe751bbdea9f"
+size = 10222429
+mtime_ms = 1798486106393
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c270d50a-44f8-4740-af10-8f7bb6e0cda3/c6934432-38f7-463a-bb67-8d64e354d311/b1ef34dc-1e10-4248-90df-04b2e869a0f3"
+storage_version_token = "1798486120009571"
+content_type = "video/mp4"
