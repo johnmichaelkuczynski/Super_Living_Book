@@ -187,7 +187,7 @@ function PassageView({ conversation, compact }: { conversation: Conversation; co
         data-testid="text-passage"
         className={cn(
           'overflow-y-auto overscroll-contain font-serif text-sm leading-normal text-secondary-foreground',
-          expanded ? 'max-h-[30dvh]' : compact ? 'max-h-[2.7rem]' : 'max-h-[4rem]',
+          expanded ? 'max-h-[34dvh]' : compact ? 'max-h-[2.7rem]' : 'max-h-[17dvh] text-base',
         )}
       >
         {conversation.id.startsWith('r:') ? (
@@ -247,7 +247,7 @@ export function DialogueWindow({
 
   const collapsed = mode === 'collapsed';
   const cramped = isPhone && frame.height < 360;
-  const answerMax = Math.max(84, isPhone ? frame.height * 0.4 : frame.height - 290);
+  const answerMax = Math.max(84, isPhone ? frame.height * 0.4 : frame.height - 300);
   const answerShown = Math.min(Math.max(answerHeight, 84), answerMax);
   const isRewriting = rewriting[id]?.status === 'pending';
 
@@ -305,6 +305,16 @@ export function DialogueWindow({
           <PenLine className="size-4" aria-hidden="true" />
           {isRewriting && rewriting[id]?.audience !== 'teen' ? 'Rewriting' : 'Rewrite this for me'}
         </button>
+        <button
+          type="button"
+          onClick={() => void rewrite(id, 'teen')}
+          disabled={isRewriting}
+          className="btn btn-soft btn-sm"
+          data-testid="button-rewrite-teen"
+        >
+          <GraduationCap className="size-4" aria-hidden="true" />
+          {isRewriting && rewriting[id]?.audience === 'teen' ? 'Rewriting' : 'Rewrite for 15 year old'}
+        </button>
         <span className="mr-auto" />
         <button
           type="button"
@@ -322,19 +332,6 @@ export function DialogueWindow({
         </button>
         <button type="button" className="icon-btn" aria-label="Close window" title="Close" onClick={closeWindow} data-testid="button-close-window">
           <X className="size-4" />
-        </button>
-      </div>
-
-      <div className="shrink-0 px-4 pt-2">
-        <button
-          type="button"
-          onClick={() => void rewrite(id, 'teen')}
-          disabled={isRewriting}
-          className="btn btn-soft btn-sm"
-          data-testid="button-rewrite-teen"
-        >
-          <GraduationCap className="size-4" aria-hidden="true" />
-          {isRewriting && rewriting[id]?.audience === 'teen' ? 'Rewriting' : 'Rewrite for 15 year old'}
         </button>
       </div>
 

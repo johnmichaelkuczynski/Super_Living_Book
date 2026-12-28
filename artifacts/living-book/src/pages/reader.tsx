@@ -109,23 +109,23 @@ export function Reader() {
   const { conversations, activeId, mode, reveal } = useBook();
   const viewport = useViewport();
   const { isPhone } = viewport;
-  const [width, setWidth] = useStored('window-width', 480);
+  const [width, setWidth] = useStored('window-size-x', 0);
   // 0 means "as tall as fits" until the reader chooses a height.
   const [height, setHeight] = useStored('window-height', 0);
   const [sheetHeight, setSheetHeight] = useStored('sheet-height', 0);
-  const [answerHeight, setAnswerHeight] = useStored('answer-height', 176);
+  const [answerHeight, setAnswerHeight] = useStored('answer-size', 0);
   const textRef = useRef<HTMLDivElement>(null);
 
   const conversation = activeId ? conversations[activeId] : undefined;
   const beside = Boolean(conversation) && mode !== 'minimized';
 
   const minWidth = 340;
-  const maxWidth = Math.max(minWidth, Math.min(viewport.width - 420, viewport.width * 0.58));
+  const maxWidth = Math.max(minWidth, Math.min(viewport.width - 420, viewport.width * 0.7));
   const maxHeight = isPhone ? viewport.height - 40 : viewport.height - HEADER - 24;
   const minHeight = Math.min(isPhone ? 300 : 400, maxHeight);
   const chosen = isPhone ? sheetHeight || viewport.height * 0.66 : height || maxHeight;
   const frame: WindowFrame = {
-    width: clamp(width, minWidth, maxWidth),
+    width: clamp(width || viewport.width * 0.56, minWidth, maxWidth),
     height: clamp(chosen, minHeight, maxHeight),
     minWidth,
     maxWidth,
@@ -134,6 +134,7 @@ export function Reader() {
     bottom: isPhone ? viewport.bottomInset : 12,
     isPhone,
   };
+  const answerShown = answerHeight || (isPhone ? 140 : clamp(viewport.height * 0.25, 176, 300));
   const sheet = beside && isPhone ? (mode === 'collapsed' ? 130 : frame.height) : 0;
   const visibleBottom = viewport.height - sheet;
   const visibleBottomRef = useRef(visibleBottom);
@@ -177,10 +178,14 @@ export function Reader() {
       </div>
       <Header />
       <main style={{ paddingRight: reserved, paddingBottom: sheet }}>
-        <div className="mx-auto max-w-[54rem] md:px-5 md:py-8">
+        <div className={cn('mx-auto max-w-[54rem] md:px-5 md:py-8', reserved > 0 && 'md:pl-3 md:pr-0')}>
           <div
             ref={textRef}
-            className="min-h-[calc(100dvh-8rem)] bg-card px-6 pb-28 pt-9 md:rounded-3xl md:border md:border-border md:px-12 md:pt-14 lg:px-20"
+            className={cn(
+              'min-h-[calc(100dvh-8rem)] bg-card px-6 pb-28 pt-9 md:rounded-3xl md:border md:border-border md:pt-14',
+              // Beside the window the margins narrow, leaving the room to the words.
+              reserved > 0 ? 'md:px-8 lg:pl-14 lg:pr-7' : 'md:px-12 lg:px-20',
+            )}
           >
             <div className="mx-auto max-w-[38rem]">
               <BookText />
@@ -198,7 +203,7 @@ export function Reader() {
         <DialogueWindow
           conversation={conversation}
           frame={frame}
-          answerHeight={answerHeight}
+          answerHeight={answerShown}
           onResizeWidth={setWidth}
           onResizeHeight={isPhone ? setSheetHeight : setHeight}
           onResizeAnswer={setAnswerHeight}
