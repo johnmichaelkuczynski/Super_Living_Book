@@ -11,6 +11,24 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: The signed-in user, if any
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Sign out
+      responses:
+        "204": { description: Signed out }
   /visitors:
     get:
       operationId: getVisitors
@@ -101,6 +119,21 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    Session:
+      type: object
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/User"
+            - type: "null"
+      required: [user]
+    User:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string }
+        picture: { type: ["string", "null"] }
+      required: [name, email]
     VisitorCount:
       type: object
       properties: { count: { type: integer } }

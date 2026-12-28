@@ -5,6 +5,17 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface User {
+  name: string;
+  email: string;
+  /** @nullable */
+  picture?: string | null;
+}
+
+export interface Session {
+  user: User | null;
+}
+
 export interface VisitorCount {
   count: number;
 }

@@ -27,7 +27,7 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 ## Architecture decisions
 
 - Claude is called with the user's own ANTHROPIC_API_KEY (their request), not a Replit AI integration.
-- No accounts: text, conversations and profile live in the browser. The database holds only the visitor count.
+- Text, conversations and profile live in the browser, even when signed in. The database holds the visitor count and signed-in users.
 
 ## Product
 
@@ -54,3 +54,8 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Branding
 
 - A Zhi Systems bar sits atop every page: logo linking to https://zhisystems.ai/, a public visitor count (once per browser, stored in the database) and Contact Us (contact@zhisystems.ai).
+
+## Sign-in
+
+- Google sign-in with the user's own OAuth credentials (their request, not Clerk or Replit Auth). Callback: `/api/auth/google/callback` on superlivingbook.com and www.
+- Optional for now: no feature is gated. To gate a route later, add `requireUser` from `artifacts/api-server/src/lib/session.ts`.

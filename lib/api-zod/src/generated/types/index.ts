@@ -20,5 +20,7 @@ export * from './readerProfile';
 export * from './rewrite';
 export * from './rewriteInput';
 export * from './rewriteInputAudience';
+export * from './session';
 export * from './skeletonPoint';
+export * from './user';
 export * from './visitorCount';

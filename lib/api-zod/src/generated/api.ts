@@ -9,6 +9,24 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary The signed-in user, if any
+ */
+export const GetCurrentUserResponse = zod.object({
+  "user": zod.union([zod.object({
+  "name": zod.string(),
+  "email": zod.string(),
+  "picture": zod.string().nullish()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Sign out
+ */
+export const LogoutResponse = zod.void()
+
+
+/**
  * @summary Total visitors
  */
 export const GetVisitorsResponse = zod.object({

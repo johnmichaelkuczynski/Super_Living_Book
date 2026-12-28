@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getVisitors, recordVisit } from '@workspace/api-client-react';
 import { Mail } from 'lucide-react';
+import { Account } from '@/components/account';
 import { load, save } from '@/lib/storage';
 
 export const BRAND_BAR_HEIGHT = 64;
@@ -21,7 +22,7 @@ export function BrandBar() {
     retry: false,
   });
   return (
-    <div className="flex items-center gap-5 border-b border-border bg-card px-4 md:px-6" style={{ height: BRAND_BAR_HEIGHT }}>
+    <div className="flex items-center gap-3 border-b border-border bg-card px-4 md:px-6" style={{ height: BRAND_BAR_HEIGHT }}>
       <div className="flex items-center gap-2.5">
         <a href="https://zhisystems.ai/" aria-label="Zhi Systems main site" data-testid="link-zhi-logo"
           className="grid size-11 place-items-center rounded-xl border border-border bg-white text-[1.7rem] font-bold leading-none text-black shadow-sm transition-shadow hover:shadow-md">
@@ -38,10 +39,11 @@ export function BrandBar() {
           )}
         </div>
       </div>
-      <a href="mailto:contact@zhisystems.ai" className="btn btn-primary btn-sm" data-testid="link-contact">
+      <a href="mailto:contact@zhisystems.ai" className="btn btn-primary btn-sm whitespace-nowrap" data-testid="link-contact">
         <Mail className="size-4" aria-hidden="true" />
         Contact Us
       </a>
+      <Account />
     </div>
   );
 }
