@@ -108,3 +108,17 @@ mtime_ms = 1798488115237
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c270d50a-44f8-4740-af10-8f7bb6e0cda3/b3c22b75-69cf-492c-9d6c-9917d3a38cd6/a20b2c41-41c4-4328-aa6d-02b2ab0ddf68"
 storage_version_token = "1798488127702387"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "2FHQQAN-7Drypkz-lEaFa"
+uri = "file://exports/living-book-tiktok-upload.mp4"
+type = "video"
+title = "Living Book TikTok video (upload copy)"
+description = "The first vertical video, re-saved in TikTok's most widely accepted format."
+logical_id = "b5948848-367d-4ad6-87c8-ae70a95b2d55"
+content_hash = "sha256:b3318f681876e3956ce4ab8880ca711150eb7ade455cdb311004762f837c6f68"
+size = 24341506
+mtime_ms = 1798488353029
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c270d50a-44f8-4740-af10-8f7bb6e0cda3/b5948848-367d-4ad6-87c8-ae70a95b2d55/48782e29-b183-4e3d-9955-e9bbffce95a6"
+storage_version_token = "1798488360419637"
+content_type = "video/mp4"
