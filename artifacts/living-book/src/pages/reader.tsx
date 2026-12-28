@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookOpenText, FilePlus2, Network, UserRound } from 'lucide-react';
+import { BRAND_BAR_HEIGHT } from '@/components/brand-bar';
 import { BookText } from '@/components/book-text';
 import { PageTabs } from '@/components/page-tabs';
 import { DialogueWindow, type WindowFrame } from '@/components/dialogue-window';
@@ -116,12 +117,20 @@ export function Reader() {
   const [answerHeight, setAnswerHeight] = useStored('answer-size', 0);
   const textRef = useRef<HTMLDivElement>(null);
 
+  // The window stays clear of the brand bar until it has scrolled away.
+  const [brandShown, setBrandShown] = useState(() => Math.max(0, BRAND_BAR_HEIGHT - window.scrollY));
+  useEffect(() => {
+    const read = () => setBrandShown(Math.max(0, BRAND_BAR_HEIGHT - window.scrollY));
+    window.addEventListener('scroll', read, { passive: true });
+    return () => window.removeEventListener('scroll', read);
+  }, []);
+
   const conversation = activeId ? conversations[activeId] : undefined;
   const beside = Boolean(conversation) && mode !== 'minimized';
 
   const minWidth = 340;
   const maxWidth = Math.max(minWidth, Math.min(viewport.width - 420, viewport.width * 0.7));
-  const maxHeight = isPhone ? viewport.height - 40 : viewport.height - HEADER - 24;
+  const maxHeight = isPhone ? viewport.height - 40 : viewport.height - HEADER - brandShown - 24;
   const minHeight = Math.min(isPhone ? 300 : 400, maxHeight);
   const chosen = isPhone ? sheetHeight || viewport.height * 0.66 : height || maxHeight;
   const frame: WindowFrame = {

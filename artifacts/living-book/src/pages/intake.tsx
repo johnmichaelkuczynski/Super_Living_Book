@@ -92,7 +92,7 @@ export function Intake() {
   });
 
   return (
-    <main className="mx-auto grid min-h-[100dvh] max-w-[88rem] gap-8 px-4 py-6 md:px-10 lg:grid-cols-[minmax(17rem,5fr)_minmax(0,9fr)] lg:gap-16 lg:py-10">
+    <main className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-[88rem] gap-8 px-4 py-6 md:px-10 lg:grid-cols-[minmax(17rem,5fr)_minmax(0,9fr)] lg:gap-16 lg:py-10">
       <div className="flex flex-col lg:py-6">
         <PageTabs className="mb-6 self-start" />
         <h1 className="font-serif text-[3.4rem] font-light leading-[0.92] tracking-[-0.04em] text-primary md:text-7xl lg:text-[clamp(4.5rem,7.6vw,7.5rem)]">

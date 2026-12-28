@@ -11,6 +11,27 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /visitors:
+    get:
+      operationId: getVisitors
+      tags: [site]
+      summary: Total visitors
+      responses:
+        "200":
+          description: Total
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitorCount" }
+    post:
+      operationId: recordVisit
+      tags: [site]
+      summary: Count a new visitor
+      responses:
+        "200":
+          description: Total
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitorCount" }
   /book/analyze:
     post:
       operationId: analyzeBook
@@ -80,6 +101,10 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    VisitorCount:
+      type: object
+      properties: { count: { type: integer } }
+      required: [count]
     ApiErrorBody:
       type: object
       properties: { error: { type: string } }

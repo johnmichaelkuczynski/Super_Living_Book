@@ -27,7 +27,7 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 ## Architecture decisions
 
 - Claude is called with the user's own ANTHROPIC_API_KEY (their request), not a Replit AI integration.
-- No accounts and no database: text, conversations and profile live in the browser; the API is stateless.
+- No accounts: text, conversations and profile live in the browser. The database holds only the visitor count.
 
 ## Product
 
@@ -50,3 +50,7 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 
 - `/` takes the reader's own text; `/theoretical-knowledge` is the author's book, pre-loaded, with the same features. The reader profile is shared.
 - Its text is `artifacts/living-book/src/books/theoretical-knowledge.json`, laid out by `scripts/src/build-standing-book.py`. Do not change the author's wording without being asked.
+
+## Branding
+
+- A Zhi Systems bar sits atop every page: logo linking to https://zhisystems.ai/, a public visitor count (once per browser, stored in the database) and Contact Us (contact@zhisystems.ai).

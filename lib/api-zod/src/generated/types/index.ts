@@ -21,3 +21,4 @@ export * from './rewrite';
 export * from './rewriteInput';
 export * from './rewriteInputAudience';
 export * from './skeletonPoint';
+export * from './visitorCount';

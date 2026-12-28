@@ -9,6 +9,22 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Total visitors
+ */
+export const GetVisitorsResponse = zod.object({
+  "count": zod.int()
+})
+
+
+/**
+ * @summary Count a new visitor
+ */
+export const RecordVisitResponse = zod.object({
+  "count": zod.int()
+})
+
+
+/**
  * @summary Build a silent model of the text and the minds it suits
  */
 export const analyzeBookBodyParagraphsItemIdMax = 40;

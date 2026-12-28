@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { BookProvider, useBook } from '@/hooks/use-book';
 import { Intake } from '@/pages/intake';
 import { STANDING_PATH } from '@/lib/shelves';
+import { BrandBar } from '@/components/brand-bar';
 import NotFound from '@/pages/not-found';
 import { Reader } from '@/pages/reader';
 import {
@@ -51,6 +52,7 @@ function App() {
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <BookProvider>
+            <BrandBar />
             <Router />
           </BookProvider>
         </WouterRouter>
