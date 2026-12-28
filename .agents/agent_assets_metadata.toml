@@ -86,3 +86,25 @@ mtime_ms = 1798486106393
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c270d50a-44f8-4740-af10-8f7bb6e0cda3/c6934432-38f7-463a-bb67-8d64e354d311/b1ef34dc-1e10-4248-90df-04b2e869a0f3"
 storage_version_token = "1798486120009571"
 content_type = "video/mp4"
+
+[[outputs]]
+id = "TjnUj63HSVjYGVjc_3BoU"
+uri = "file://attached_assets/generated_audio/tiktok_2_2.mp3"
+type = "audio"
+title = "speech"
+description = "Text-to-speech audio: Click any paragraph, and it asks you a question about it."
+logical_id = "d4e3bd02-52d5-4965-9e1e-9a605935c61b"
+
+[[outputs]]
+id = "KlurIna3mZWXo9y3_DM6M"
+uri = "file://exports/living-book-desktop.mp4"
+type = "video"
+title = "Living Book desktop video"
+description = "56-second widescreen video of the desktop app, with voiceover and no music."
+logical_id = "b3c22b75-69cf-492c-9d6c-9917d3a38cd6"
+content_hash = "sha256:a5cfc5013af4a68e640138163aaf9e658fb0b392f20fac1e48be43771b59a5de"
+size = 7757185
+mtime_ms = 1798488115237
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:c270d50a-44f8-4740-af10-8f7bb6e0cda3/b3c22b75-69cf-492c-9d6c-9917d3a38cd6/a20b2c41-41c4-4328-aa6d-02b2ab0ddf68"
+storage_version_token = "1798488127702387"
+content_type = "video/mp4"
