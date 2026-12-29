@@ -168,6 +168,8 @@ function initialState(shelf: Shelf): State {
   };
 }
 
+const LEAD_WORDS = 300;
+
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -228,6 +230,8 @@ function useBookStore(shelf: Shelf, open: boolean) {
   callsRef.current = { analyzeAsync, dialogueAsync, rewriteAsync };
 
   const analyzingRef = useRef(new Set<string>());
+  /** Bumped when the page is cleared, so late replies and rewrites are dropped. */
+  const clearsRef = useRef(0);
   const draftsRef = useRef<Record<string, string>>(load(KEYS[shelf].drafts, {}));
 
   const actions = useMemo(() => {
@@ -269,6 +273,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
       if (!s.book || !conversation || s.replies[id]?.status === 'pending') return;
       const bookId = s.book.id;
       const epoch = profileStore.epoch();
+      const clears = clearsRef.current;
       update((st) => ({ replies: { ...st.replies, [id]: { status: 'pending' } } }));
       try {
         const reply = await callsRef.current.dialogueAsync({
@@ -281,7 +286,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
           },
         });
         profileStore.learn(reply.profile, epoch);
-        if (!isCurrent(bookId)) return;
+        if (!isCurrent(bookId) || clears !== clearsRef.current) return;
         update((st) => {
           const target = st.conversations[id];
           return {
@@ -299,7 +304,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
           };
         });
       } catch (error) {
-        if (!isCurrent(bookId)) return;
+        if (!isCurrent(bookId) || clears !== clearsRef.current) return;
         update((st) => ({
           replies: { ...st.replies, [id]: { status: 'error', error: errorText(error) } },
         }));
@@ -334,6 +339,38 @@ function useBookStore(shelf: Shelf, open: boolean) {
         }));
       }
       openConversation(subject.id);
+    }
+
+    /**
+     * The stretch of text that gives Claude context for these paragraphs. Any part of
+     * the book can be discussed at once: one is made on the spot if none holds them,
+     * and its model is built in the background.
+     */
+    function sectionAround(paragraphIds: string[]): Section | undefined {
+      const s = stateRef.current;
+      if (!s.book) return;
+      const known = sectionFor(s.sections, s.currentKey, paragraphIds);
+      if (known) return known;
+      const all = s.book.paragraphs;
+      const indices = paragraphIds.map((id) => all.findIndex((p) => p.id === id)).filter((i) => i >= 0);
+      if (indices.length === 0) return;
+      const first = Math.min(...indices);
+      const last = Math.max(...indices);
+      // Begin a little earlier, so that the passage is read with what led up to it.
+      let start = first;
+      let before = 0;
+      while (start > 0 && before + wordsIn([all[start - 1]]) <= LEAD_WORDS) {
+        start -= 1;
+        before += wordsIn([all[start]]);
+      }
+      let chosen = chunkFrom(all, start);
+      if (start + chosen.length <= last) chosen = chunkFrom(all, first);
+      if (first + chosen.length <= last) chosen = all.slice(first, last + 1);
+      if (wordsIn(chosen) > SECTION_LIMIT || chosen.length > SECTION_PARAGRAPHS) return;
+      const section = makeSection(chosen);
+      update((st) => ({ sections: [...st.sections, section], currentKey: section.key }));
+      void analyze(section.key);
+      return section;
     }
 
     function setDraft(id: string, text: string) {
@@ -387,36 +424,32 @@ function useBookStore(shelf: Shelf, open: boolean) {
         void analyze();
       },
 
-      closeBook() {
+      /** Empties the page. The standing book's own text stays; the reader's work on it goes. */
+      clearPage() {
+        clearsRef.current += 1;
         draftsRef.current = {};
         save(KEYS[shelf].drafts, null);
-        update(() => ({ ...EMPTY, analyses: {}, replies: {}, rewriting: {}, activeId: null }));
-      },
-
-      /** Prepares a part, or returns to it if it has been prepared before. */
-      prepare(paragraphIds: string[]) {
-        const s = stateRef.current;
-        if (!s.book) return;
-        const all = s.book.paragraphs;
-        const indices = paragraphIds.map((id) => all.findIndex((p) => p.id === id)).filter((i) => i >= 0);
-        if (indices.length === 0) return;
-        const chosen = all.slice(Math.min(...indices), Math.max(...indices) + 1);
-        if (wordsIn(chosen) > SECTION_LIMIT || chosen.length > SECTION_PARAGRAPHS) return;
-        const section = makeSection(chosen);
-        const known = s.sections.find((x) => x.key === section.key);
-        update((st) => ({
-          sections: known ? st.sections : [...st.sections, section],
-          currentKey: section.key,
+        if (shelf === 'own') {
+          update(() => ({ ...EMPTY, analyses: {}, replies: {}, rewriting: {}, activeId: null }));
+          return;
+        }
+        const first = makeSection(chunkFrom(STANDING_BOOK.paragraphs, 0));
+        // Keep the first part's model if there is one: it holds nothing of the reader's.
+        const kept = stateRef.current.sections.find((x) => x.key === first.key) ?? first;
+        update(() => ({
+          sections: [kept],
+          currentKey: kept.key,
+          conversations: {},
+          rewrites: [],
+          views: {},
+          analyses: {},
+          replies: {},
+          rewriting: {},
           activeId: null,
-          reveal: { elementId: `top-${chosen[0].id}` },
+          mode: 'open',
+          reveal: null,
         }));
-        if (!known?.model) void analyze(section.key);
-      },
-
-      prepareFrom(paragraphId: string) {
-        const all = stateRef.current.book?.paragraphs ?? [];
-        const start = all.findIndex((p) => p.id === paragraphId);
-        if (start >= 0) this.prepare(chunkFrom(all, start).map((p) => p.id));
+        if (!kept.model) void analyze(kept.key);
       },
 
       openWhole() {
@@ -438,8 +471,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
       },
 
       openParagraph(p: BookParagraph) {
-        const s = stateRef.current;
-        const section = sectionFor(s.sections, s.currentKey, [p.id]);
+        const section = sectionAround([p.id]);
         if (!section) return;
         openSubject({
           id: `p:${p.id}`,
@@ -471,8 +503,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
             : first === last
               ? `From paragraph ${first}`
               : `Paragraphs ${first} to ${last}`;
-        const section = sectionFor(s.sections, s.currentKey, paragraphIds);
-        const sectionKey = section?.key ?? s.currentKey;
+        const sectionKey = sectionAround(paragraphIds)?.key;
         if (!sectionKey) return;
         const id = `s:${newId()}`;
         openSubject({ id, rootId: id, scope: 'selection', passage, title, anchor, paragraphIds, sectionKey });
@@ -539,6 +570,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
         const conversation = s.conversations[id];
         if (!s.book || !conversation || s.rewriting[id]?.status === 'pending') return;
         const bookId = s.book.id;
+        const clears = clearsRef.current;
         update((st) => ({ rewriting: { ...st.rewriting, [id]: { status: 'pending', audience } } }));
         try {
           const result = await callsRef.current.rewriteAsync({
@@ -550,7 +582,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
               messages: forApi(conversation.messages),
             },
           });
-          if (!isCurrent(bookId)) return;
+          if (!isCurrent(bookId) || clears !== clearsRef.current) return;
           const version: RewriteVersion = {
             id: newId(),
             audience,
@@ -569,7 +601,7 @@ function useBookStore(shelf: Shelf, open: boolean) {
             reveal: st.activeId === id ? { elementId: `rewrite-${version.id}` } : st.reveal,
           }));
         } catch (error) {
-          if (!isCurrent(bookId)) return;
+          if (!isCurrent(bookId) || clears !== clearsRef.current) return;
           update((st) => ({
             rewriting: { ...st.rewriting, [id]: { status: 'error', error: errorText(error), audience } },
           }));

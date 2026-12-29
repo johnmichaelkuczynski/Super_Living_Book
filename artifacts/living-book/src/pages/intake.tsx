@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { FileUp, UserRound } from 'lucide-react';
+import { FileUp, RotateCcw, UserRound } from 'lucide-react';
 import { Form, FormControl, FormField, FormItem, FormLabel } from '@/components/ui/form';
 import { PageTabs } from '@/components/page-tabs';
-import { ProfileDialog } from '@/components/panels';
+import { ConfirmDialog, ProfileDialog } from '@/components/panels';
 import { Thinking } from '@/components/prose';
 import { useBook } from '@/hooks/use-book';
 import { ACCEPTED_FILES, extractText } from '@/lib/extract';
@@ -165,7 +165,26 @@ export function Intake() {
               <FileUp className="size-4" aria-hidden="true" />
               Choose a file
             </button>
-            <span className="hidden text-sm text-muted-foreground xl:inline">.txt, .md, .pdf or .docx</span>
+            <ConfirmDialog
+              trigger={
+                <button type="button" className="btn btn-quiet" disabled={!text && !reading && !fileError} data-testid="button-clear-page">
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  Clear page
+                </button>
+              }
+              title="Clear this page?"
+              description="The text in the box will be removed."
+              action="Clear page"
+              onConfirm={() => {
+                latestFile.current += 1;
+                setReading(null);
+                setFileError(null);
+                form.setValue('text', '');
+                save('intake', null);
+              }}
+              testId="clear-page"
+            />
+            <span className="hidden text-sm text-muted-foreground 2xl:inline">.txt, .md, .pdf or .docx</span>
             <span
               className={cn('ml-auto text-sm tabular-nums', over > 0 ? 'font-semibold text-destructive' : 'text-muted-foreground')}
               data-testid="text-word-count"

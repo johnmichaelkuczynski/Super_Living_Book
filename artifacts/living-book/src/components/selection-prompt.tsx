@@ -57,7 +57,7 @@ export function SelectionPrompt({
   phoneBottom: number;
   rightLimit: number;
 }) {
-  const { book, sections, currentKey, openSelection, prepare } = useBook();
+  const { book, sections, currentKey, openSelection } = useBook();
   const [picked, setPicked] = useState<Picked | null>(null);
 
   useEffect(() => {
@@ -119,18 +119,15 @@ export function SelectionPrompt({
         disabled={tooLong}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => {
-          if (ready) openSelection(picked.text, picked.paragraphIds, picked.anchor);
-          else prepare(picked.paragraphIds);
+          openSelection(picked.text, picked.paragraphIds, picked.anchor);
           window.getSelection()?.removeAllRanges();
           setPicked(null);
         }}
       >
         <MessageSquareText className="size-4" aria-hidden="true" />
-        {ready
-          ? 'Discuss this selection'
-          : tooLong
-            ? `${count} words selected; the limit is ${SECTION_LIMIT.toLocaleString('en')}`
-            : `Prepare this part (${count} words)`}
+        {tooLong
+          ? `${count} words selected; the limit is ${SECTION_LIMIT.toLocaleString('en')}`
+          : 'Discuss this selection'}
       </button>
     </div>
   );

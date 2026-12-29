@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpenText, FilePlus2, Network, UserRound } from 'lucide-react';
+import { BookOpenText, Network, RotateCcw, UserRound } from 'lucide-react';
 import { BRAND_BAR_HEIGHT } from '@/components/brand-bar';
 import { BookText } from '@/components/book-text';
 import { PageTabs } from '@/components/page-tabs';
@@ -31,7 +31,7 @@ function ChapterMenu() {
       aria-label="Go to chapter"
       value=""
       onChange={(e) => document.getElementById(`top-${e.target.value}`)?.scrollIntoView({ block: 'start' })}
-      className="h-9 w-28 rounded-xl border border-border bg-card px-2 text-sm font-semibold text-primary sm:w-36"
+      className="h-9 w-24 rounded-xl border border-border bg-card px-2 text-sm font-semibold text-primary sm:w-36"
       data-testid="select-chapter"
     >
       <option value="" disabled>
@@ -47,7 +47,7 @@ function ChapterMenu() {
 }
 
 function Header() {
-  const { shelf, book, sections, currentKey, model, analysis, activeId, openWhole, closeBook } = useBook();
+  const { shelf, book, sections, currentKey, model, analysis, activeId, openWhole, clearPage } = useBook();
   const current = sections.find((s) => s.key === currentKey);
   const partial = current && current.ids.length < (book?.paragraphs.length ?? 0);
   const modelLabel = model ? 'See the model' : analysis?.status === 'error' ? 'Model failed, retry' : 'Building the model';
@@ -63,7 +63,7 @@ function Header() {
         className="btn btn-primary btn-sm mr-auto lg:mr-2"
         data-testid="button-whole-text"
       >
-        <BookOpenText className="size-4" aria-hidden="true" />
+        <BookOpenText className={cn('size-4', shelf === 'standing' && 'hidden sm:block')} aria-hidden="true" />
         {partial ? 'This part' : 'Whole text'}
       </button>
       <ModelDialog
@@ -86,22 +86,26 @@ function Header() {
           </button>
         }
       />
-      {shelf === 'own' && <ConfirmDialog
+      <ConfirmDialog
         trigger={
-          <button type="button" className="btn btn-quiet btn-sm px-2.5!" aria-label="New text" title="New text" data-testid="button-new-text">
-            <FilePlus2 className="size-4" aria-hidden="true" />
-            <span className="hidden lg:inline">New text</span>
+          <button type="button" className="btn btn-quiet btn-sm px-2.5!" aria-label="Clear page" title="Clear page" data-testid="button-clear-page">
+            <RotateCcw className="size-4" aria-hidden="true" />
+            <span className="hidden lg:inline">Clear page</span>
           </button>
         }
-        title="Start a new text?"
-        description="This text, its conversations and its rewrites will be removed from this browser. What Claude has learned about how you read is kept."
-        action="Remove and start new"
+        title="Clear this page?"
+        description={
+          shelf === 'own'
+            ? 'This text, its conversations and its rewrites will be removed from this browser. What Claude has learned about how you read is kept.'
+            : 'Your conversations and rewrites on this book will be removed from this browser. The book and what Claude has learned about how you read are kept.'
+        }
+        action="Clear page"
         onConfirm={() => {
-          closeBook();
+          clearPage();
           window.scrollTo(0, 0);
         }}
-        testId="new-text"
-      />}
+        testId="clear-page"
+      />
     </header>
   );
 }
